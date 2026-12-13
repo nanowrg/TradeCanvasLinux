@@ -14,3 +14,6 @@ rustflags = ["-C", "target-feature=+crt-static"]
 # and ignores it.
 [registry]
 global-min-publish-age = "7 days"
+
+[build]
+jobs = 3

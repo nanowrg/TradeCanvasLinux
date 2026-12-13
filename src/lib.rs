@@ -98,7 +98,7 @@ pub fn run_gui_with(
         let options = eframe::NativeOptions {
             wgpu_options: graphics.configure(eframe::NativeOptions::default().wgpu_options),
             viewport: egui::ViewportBuilder::default()
-                .with_title("DegenView")
+                .with_title("TradeCanvas")
                 .with_app_id(ui::window::chrome::APP_ID)
                 // The surface is shared by every window, and eframe reads whether it may be
                 // transparent from this first one (`ui::window::corners`).
@@ -121,7 +121,7 @@ pub fn run_gui_with(
         let refused = no_gpu.clone();
         let (store, sync) = (store.clone(), sync.clone());
         let result = eframe::run_native(
-            "DegenView",
+            "TradeCanvas",
             options,
             Box::new(move |creation| {
                 // Which adapter and backend was chosen is the first thing to ask about a start that

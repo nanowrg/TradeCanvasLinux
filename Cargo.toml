@@ -53,6 +53,10 @@ rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
 license.workspace = true
 
+[[bin]]
+name = "tradecanvas"
+path = "src/main.rs"
+
 [features]
 # `corpus` pulls in the slow community-Pine corpus test (src/pine/corpus_tests.rs). Off by
 # default so `cargo test` stays fast; run the full suite with `cargo test --features corpus`.
