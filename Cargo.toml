@@ -46,11 +46,12 @@ zip = { version = "9.2.2", default-features = false, features = ["deflate-flate2
 tar = { version = "0.4.46", default-features = false }
 
 [package]
-name = "degenview"
+name = "tradecanvas"
 version = "0.6.0-rc.51"
+authors = ["nanowrg <nanowrg@gmail.com>"]
 edition.workspace = true
 rust-version.workspace = true
-description = "A native macOS market dashboard, rewritten in Rust"
+description = "TradeCanvas Linux - Propiedad de nanowrg"
 license.workspace = true
 
 [[bin]]

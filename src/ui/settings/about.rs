@@ -15,7 +15,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 pub const NAME: &str = "TradeCanvas";
 pub const LICENSE: &str = "GPL-3.0-only";
-pub const REPOSITORY_URL: &str = "https://github.com/degenview/degenview";
+pub const REPOSITORY_URL: &str = "https://github.com/nanowrg/TradeCanvasLinux";
 pub const DONATION_URL: &str = crate::ui::window::tab_bar::COFFEE_URL;
 pub const DOCS_URL: &str = crate::ui::window::tab_bar::DOCS_URL;
 
@@ -195,7 +195,7 @@ pub fn show(ui: &mut Ui, updates: &UpdateHost) -> Outcome {
                                 ui,
                                 egui::include_image!("../../../assets/brand/buymeacoffee.png"),
                                 Color32::WHITE,
-                                tr!("Support DegenView"),
+                                tr!("Support TradeCanvas"),
                                 tr!("Buy me a coffee. It keeps development going"),
                                 DONATION_URL,
                             );
@@ -203,7 +203,7 @@ pub fn show(ui: &mut Ui, updates: &UpdateHost) -> Outcome {
                         ui.add_space(24.0);
                         let copyright = kit::galley(
                             ui,
-                            tr!("Copyright © 2026 Nico Oelgart. Licensed under GPL-3.0-only."),
+                            tr!("Copyright © 2026 nanowrg. Propiedad de nanowrg."),
                             kit::size::CAPTION + 0.5,
                             kit::REGULAR,
                             theme::text_tertiary(),
@@ -252,7 +252,7 @@ fn card(view: &UpdateView) -> Card {
             Glyph::Spinner,
         ),
         Phase::UpToDate => (
-            tr!("DegenView is up to date").to_owned(),
+            tr!("TradeCanvas is up to date").to_owned(),
             tr!(
                 "You're on the latest version, {version}.",
                 version = VERSION
@@ -261,28 +261,28 @@ fn card(view: &UpdateView) -> Card {
             Glyph::Icon(Icon::Check),
         ),
         Phase::Available { version, note, .. } => (
-            tr!("DegenView {version} is available", version = version),
+            tr!("TradeCanvas {version} is available", version = version),
             note.clone()
                 .unwrap_or_else(|| tr!("You're on version {version}.", version = VERSION)),
             kit::ORANGE,
             Glyph::Icon(Icon::ArrowUp),
         ),
         Phase::Installing(progress) => (
-            tr!("Updating DegenView…").to_owned(),
+            tr!("Updating TradeCanvas…").to_owned(),
             progress.stage.label().to_owned(),
             kit::ORANGE,
             Glyph::Spinner,
         ),
         Phase::Ready { version } => (
-            tr!("DegenView {version} is ready", version = version),
-            tr!("Restart DegenView to finish updating.").to_owned(),
+            tr!("TradeCanvas {version} is ready", version = version),
+            tr!("Restart TradeCanvas to finish updating.").to_owned(),
             kit::ORANGE,
             Glyph::Icon(Icon::Cycle),
         ),
         Phase::InstallFailed {
             version, message, ..
         } => (
-            tr!("Couldn't update to DegenView {version}", version = version),
+            tr!("Couldn't update to TradeCanvas {version}", version = version),
             message.clone(),
             kit::RED,
             Glyph::Mark("!"),
@@ -1085,11 +1085,11 @@ mod tests {
         assert_eq!(header_subtitle(None), format!("Version {VERSION}"));
         assert_eq!(
             clipboard_summary(None),
-            format!("DegenView {VERSION} ({BUILD_ID})")
+            format!("TradeCanvas {VERSION} ({BUILD_ID})")
         );
         assert_eq!(
             clipboard_summary(Some(ms)),
-            format!("DegenView {VERSION} ({BUILD_ID}) · built Oct 11, 2026 at 02:14")
+            format!("TradeCanvas {VERSION} ({BUILD_ID}) · built Oct 11, 2026 at 02:14")
         );
     }
 
@@ -1162,7 +1162,7 @@ mod tests {
             url: String::new(),
             message: "Checksum mismatch.".to_owned(),
         }));
-        assert_eq!(failed.headline, "Couldn't update to DegenView 9.9.9");
+        assert_eq!(failed.headline, "Couldn't update to TradeCanvas 9.9.9");
         assert_eq!(failed.detail, "Checksum mismatch.");
         assert_eq!(failed.tint, kit::RED);
         assert_eq!(card(&view(Phase::UpToDate)).tint, UP_TO_DATE);
