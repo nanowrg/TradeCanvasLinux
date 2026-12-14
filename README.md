@@ -1,6 +1,8 @@
 <div align="center">
 
-# DegenView: the free, open source TradingView alternative
+# TradeCanvasLinux
+
+*Forked from [DegenView](https://github.com/degenview/degenview) (GPL-3.0-only). Maintained by [nanowrg](https://github.com/nanowrg).*
 
 Charts for crypto, stocks, forex and prediction markets, with Pine Script v6 that runs on your own machine.
 No account. No subscription.
