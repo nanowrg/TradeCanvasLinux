@@ -40,6 +40,7 @@ jobs:
           NEW_TAG="v${MAJOR}.${MINOR}.${PATCH}"
           echo "tag=${NEW_TAG}" >> "$GITHUB_OUTPUT"
           echo "Next version: ${NEW_TAG}"
+          sed -i "0,/^version = \".*\"/s//version = \"${NEW_TAG#v}\"/" Cargo.toml
 
       - name: Install system dependencies
         run: |
