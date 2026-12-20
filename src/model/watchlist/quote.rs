@@ -42,6 +42,7 @@ impl ChangeBasis {
             | DataSource::DexScreener
             | DataSource::Oanda
             | DataSource::Tiingo
+        | DataSource::SimpleFx
             | DataSource::Deriv
             | DataSource::CryptoCap => Self::Rolling24h,
             // Its price is the newest day's close against the one before it.
@@ -280,6 +281,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Yahoo
         | DataSource::Oanda
         | DataSource::Tiingo
+        | DataSource::SimpleFx
         | DataSource::Biquote
         | DataSource::Vci
         // Read from this computer.
@@ -350,6 +352,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Yahoo
         | DataSource::Oanda
         | DataSource::Tiingo
+        | DataSource::SimpleFx
         | DataSource::Biquote
         | DataSource::Vci
         | DataSource::Moex => 45,

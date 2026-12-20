@@ -470,6 +470,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Moex
         | DataSource::Oanda
         | DataSource::Tiingo
+        | DataSource::SimpleFx
         | DataSource::Biquote => {
             tr!("Stocks & forex")
         }
