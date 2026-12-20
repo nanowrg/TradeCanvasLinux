@@ -142,7 +142,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 30] = [
+    pub const ALL: [DataSource; 31] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
