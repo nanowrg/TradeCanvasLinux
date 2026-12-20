@@ -389,7 +389,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &symbol, &symbol.replace('_', "/"), &symbol))
         }
-        DataSource::Tiingo => {
+        DataSource::Tiingo | DataSource::SimpleFx => {
             let symbol = source.display_symbol(&rest);
             if source.quote_asset(&rest).is_none() {
                 return Err(tr!("Tiingo instruments are written like EURUSD or XAUUSD").to_owned());
