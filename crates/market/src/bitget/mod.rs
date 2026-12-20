@@ -34,6 +34,7 @@ pub(crate) const BASE_URL: &str = "https://api.bitget.com/api/v2";
 pub struct Bitget {
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
+    #[allow(dead_code)]
     credentials: Arc<dyn Credentials>,
     /// Every spot market that is trading, downloaded at most once a day.
     spot_catalog: Catalog<Pair>,
