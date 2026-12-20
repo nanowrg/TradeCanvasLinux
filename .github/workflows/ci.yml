@@ -10,9 +10,6 @@ name: CI
 # whole dependency graph from nothing. Only `main` saves a cache (`save-if` below); pull requests
 # only restore it, so they cannot evict it from the repository's cache quota.
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

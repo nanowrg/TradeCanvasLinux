@@ -8,9 +8,13 @@
 //! - Quotes: `GET /api/v3/quotes`
 //! - WebSocket quotes: `wss://web-quotes-core.simplefx.com/websocket/quotes`
 
-pub const DEFAULT_SIMPLEFX_API_KEY: &str = "5bcb04df-83cc-41d6-9848-ef550ea915af";
+pub const DEFAULT_SIMPLEFX_API_KEY: &str = "e6b8ab3f-7e79-4d24-9f8d-77a119b7010f";
 pub const SIMPLEFX_REST_BASE: &str = "https://rest.simplefx.com";
 pub const SIMPLEFX_WS_QUOTES: &str = "wss://web-quotes-core.simplefx.com/websocket/quotes";
+
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use super::ports::http::{Http, Request};
 
 #[derive(Debug, Clone)]
 pub struct SimpleFxConfig {
@@ -26,5 +30,97 @@ impl Default for SimpleFxConfig {
             rest_base: SIMPLEFX_REST_BASE.to_owned(),
             ws_quotes_url: SIMPLEFX_WS_QUOTES.to_owned(),
         }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct AuthKeyRequest<'a> {
+    #[serde(rename = "clientId")]
+    client_id: &'a str,
+    #[serde(rename = "clientSecret")]
+    client_secret: &'a str,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct SimpleFxAuthResponse {
+    pub data: Option<SimpleFxTokenData>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct SimpleFxTokenData {
+    pub token: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct SimpleFxCandle {
+    pub time: i64,
+    pub open: f64,
+    pub high: f64,
+    pub low: f64,
+    pub close: f64,
+    #[serde(default)]
+    pub volume: f64,
+}
+
+pub struct SimpleFxClient {
+    config: SimpleFxConfig,
+    http: Arc<dyn Http>,
+}
+
+impl SimpleFxClient {
+    pub fn new(config: SimpleFxConfig, http: Arc<dyn Http>) -> Self {
+        Self { config, http }
+    }
+
+    /// Authenticate with SimpleFX using the configured API key.
+    pub fn authenticate(&self, client_id: &str) -> Result<String, String> {
+        let url = format!("{}/api/v3/auth/key", self.config.rest_base);
+        let body = serde_json::to_string(&AuthKeyRequest {
+            client_id,
+            client_secret: &self.config.api_key,
+        })
+        .map_err(|e| e.to_string())?;
+        let req = Request::get(&url);
+        let resp = self
+            .http
+            .post_json(&req, &body)
+            .map_err(|e| e.to_string())?;
+        let parsed: SimpleFxAuthResponse =
+            serde_json::from_slice(&resp.body).map_err(|e| e.to_string())?;
+        parsed
+            .data
+            .map(|d| d.token)
+            .ok_or_else(|| "missing token in SimpleFX auth response".to_owned())
+    }
+
+    /// Fetch instruments list from SimpleFX.
+    pub fn instruments(&self) -> Result<serde_json::Value, String> {
+        let url = format!("{}/utils/instruments.json", self.config.rest_base);
+        let body = self
+            .http
+            .get(&Request::get(&url))
+            .map_err(|e| e.to_string())?;
+        serde_json::from_str(&body).map_err(|e| e.to_string())
+    }
+
+    /// Fetch candles for `symbol` and `timeframe` (e.g. "M1", "H1", "D1").
+    pub fn candles(
+        &self,
+        symbol: &str,
+        timeframe: &str,
+        token: Option<&str>,
+    ) -> Result<Vec<SimpleFxCandle>, String> {
+        let url = format!(
+            "{}/api/v3/candles?symbol={}&timeframe={}",
+            self.config.rest_base, symbol, timeframe
+        );
+        let mut req = Request::get(&url);
+        let auth_header;
+        if let Some(tok) = token {
+            auth_header = format!("Bearer {tok}");
+            req.headers.push(("Authorization", &auth_header));
+        }
+        let body = self.http.get(&req).map_err(|e| e.to_string())?;
+        serde_json::from_str(&body).map_err(|e| e.to_string())
     }
 }
