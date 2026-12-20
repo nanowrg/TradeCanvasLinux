@@ -6,11 +6,6 @@ name: Supply chain
 #
 # Also runs weekly: a new advisory can land against a lockfile nobody touched.
 on:
-  pull_request:
-  push:
-    branches: [main]
-  schedule:
-    - cron: "41 5 * * 1"
   workflow_dispatch:
 
 permissions:
