@@ -86,7 +86,7 @@ impl SimpleFxClient {
             .post_json(&req, &body)
             .map_err(|e| e.to_string())?;
         let parsed: SimpleFxAuthResponse =
-            serde_json::from_slice(&resp.body).map_err(|e| e.to_string())?;
+            serde_json::from_str(&resp.body).map_err(|e| e.to_string())?;
         parsed
             .data
             .map(|d| d.token)
@@ -116,9 +116,11 @@ impl SimpleFxClient {
         );
         let mut req = Request::get(&url);
         let auth_header;
+        let headers;
         if let Some(tok) = token {
             auth_header = format!("Bearer {tok}");
-            req.headers.push(("Authorization", &auth_header));
+            headers = [("Authorization", auth_header.as_str())];
+            req.headers = &headers;
         }
         let body = self.http.get(&req).map_err(|e| e.to_string())?;
         serde_json::from_str(&body).map_err(|e| e.to_string())
