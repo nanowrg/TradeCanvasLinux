@@ -182,6 +182,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Okx => &okx::Grammar,
         DataSource::Polymarket => &polymarket::Grammar,
         DataSource::Tiingo => &tiingo::Grammar,
+        DataSource::SimpleFx => &tiingo::Grammar,
         DataSource::Vci => &vci::Grammar,
     }
 }

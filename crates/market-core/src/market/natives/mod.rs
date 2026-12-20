@@ -467,6 +467,7 @@ impl DataSource {
             Self::Moex => &MOEX,
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
+            Self::SimpleFx => &TIINGO,
             Self::Biquote => &BIQUOTE,
             Self::DexScreener => &GECKOTERMINAL,
             Self::CoinGecko
@@ -741,6 +742,7 @@ impl DataSource {
             | Self::Yahoo
             | Self::Oanda
             | Self::Tiingo
+            | Self::SimpleFx
             | Self::Biquote
             | Self::Deriv
             | Self::Vci
@@ -765,6 +767,7 @@ impl DataSource {
             Self::Vci => Grid::Zoned(&crate::market::bucket::VIETNAM_ZONE),
             Self::Moex => Grid::Zoned(&crate::market::bucket::MOSCOW_ZONE),
             Self::Tiingo => Grid::Forex,
+            Self::SimpleFx => Grid::Forex,
             _ => Grid::Utc,
         }
     }
@@ -980,6 +983,7 @@ impl DataSource {
             | Self::Moex
             | Self::Oanda
             | Self::Tiingo
+            | Self::SimpleFx
             | Self::Biquote
             | Self::Deriv
             | Self::DexScreener => self.plan(timeframe).is_some(),

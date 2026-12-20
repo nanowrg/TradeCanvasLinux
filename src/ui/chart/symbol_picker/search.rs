@@ -390,7 +390,7 @@ pub fn market_kind(source: DataSource) -> &'static str {
         DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
             tr!("Stock")
         }
-        DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
+        DataSource::Oanda | DataSource::Tiingo | DataSource::SimpleFx | DataSource::Biquote => tr!("Forex"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
         DataSource::CoinMarketCap | DataSource::CryptoCap => tr!("Index"),
         DataSource::Formula => tr!("Spread"),

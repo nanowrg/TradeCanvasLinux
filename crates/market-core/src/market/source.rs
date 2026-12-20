@@ -46,6 +46,7 @@ pub enum DataSource {
     Yahoo,
     Oanda,
     Tiingo,
+    SimpleFx,
     Biquote,
     /// Deriv's synthetic indices ([`crate::market::deriv`]): prices Deriv generates itself, trading
     /// around the clock.
@@ -89,6 +90,7 @@ impl DataSource {
             Self::Yahoo => "Yahoo Finance",
             Self::Oanda => "Oanda",
             Self::Tiingo => "Tiingo",
+            Self::SimpleFx => "SimpleFX",
             Self::Biquote => "biquote",
             Self::Deriv => "Deriv",
             Self::Vci => "Vietcap",
@@ -125,6 +127,7 @@ impl DataSource {
             Self::Yahoo => "YAHOO",
             Self::Oanda => "OANDA",
             Self::Tiingo => "TIINGO",
+            Self::SimpleFx => "SIMPLEFX",
             Self::Biquote => "BIQUOTE",
             Self::Deriv => "DERIV",
             Self::Vci => "VCI",
@@ -160,6 +163,7 @@ impl DataSource {
         DataSource::Yahoo,
         DataSource::Oanda,
         DataSource::Tiingo,
+        DataSource::SimpleFx,
         DataSource::Biquote,
         DataSource::Deriv,
         DataSource::Vci,
@@ -214,6 +218,7 @@ impl DataSource {
             | Self::Moex
             | Self::Oanda
             | Self::Tiingo
+            | Self::SimpleFx
             | Self::Biquote
             | Self::Polymarket
             | Self::Kalshi
@@ -268,7 +273,7 @@ impl DataSource {
     /// Whether this source's markets are currency pairs and the metals and index CFDs quoted beside
     /// them, which trade from Sunday evening to Friday evening.
     pub fn is_forex(self) -> bool {
-        matches!(self, Self::Oanda | Self::Tiingo)
+        matches!(self, Self::Oanda | Self::Tiingo | Self::SimpleFx)
     }
 
     /// Whether the market `symbol` names is a sum so large it is written in units (`1.74T`,
@@ -648,6 +653,7 @@ impl DataSource {
             | Self::Moex
             | Self::Oanda
             | Self::Tiingo
+            | Self::SimpleFx
             | Self::Biquote
             | Self::Deriv
             | Self::Polymarket

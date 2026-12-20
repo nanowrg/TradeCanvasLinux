@@ -12,9 +12,17 @@ pub const DEFAULT_SIMPLEFX_API_KEY: &str = "e6b8ab3f-7e79-4d24-9f8d-77a119b7010f
 pub const SIMPLEFX_REST_BASE: &str = "https://rest.simplefx.com";
 pub const SIMPLEFX_WS_QUOTES: &str = "wss://web-quotes-core.simplefx.com/websocket/quotes";
 
+use super::ports::context::MarketContext;
+use super::ports::http::{Http, Request};
+use super::venue::Venue;
+use super::venue::candles::{Candles, NewestCandles};
+use super::venue::info::{Caching, VenueInfo};
+use super::venue::quotes::QuoteSource;
+use super::venue::search::{Found, SymbolSearch};
+use crate::error::ProviderError;
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use super::ports::http::{Http, Request};
 
 #[derive(Debug, Clone)]
 pub struct SimpleFxConfig {
@@ -124,5 +132,83 @@ impl SimpleFxClient {
         }
         let body = self.http.get(&req).map_err(|e| e.to_string())?;
         serde_json::from_str(&body).map_err(|e| e.to_string())
+    }
+}
+
+pub struct SimpleFx {
+    client: SimpleFxClient,
+}
+
+impl SimpleFx {
+    pub fn new(context: &MarketContext) -> Self {
+        Self {
+            client: SimpleFxClient::new(SimpleFxConfig::default(), context.http.clone()),
+        }
+    }
+}
+
+static INFO: VenueInfo = VenueInfo {
+    id: DataSource::SimpleFx,
+    caching: Caching::Never,
+    pace: None,
+};
+
+impl Venue for SimpleFx {
+    fn info(&self) -> &'static VenueInfo {
+        &INFO
+    }
+
+    fn candles(&self) -> Candles<'_> {
+        Candles::Newest(self)
+    }
+
+    fn search(&self) -> &dyn SymbolSearch {
+        self
+    }
+
+    fn quotes(&self) -> Option<&dyn QuoteSource> {
+        None
+    }
+}
+
+impl NewestCandles for SimpleFx {
+    fn fetch_newest(
+        &self,
+        symbol: &VenueSymbol,
+        timeframe: Timeframe,
+        _count: usize,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        let tf = match timeframe {
+            Timeframe::MINUTE_1 => "M1",
+            Timeframe::MINUTE_5 => "M5",
+            Timeframe::MINUTE_15 => "M15",
+            Timeframe::MINUTE_30 => "M30",
+            Timeframe::HOUR_1 => "H1",
+            Timeframe::HOUR_4 => "H4",
+            Timeframe::DAY_1 => "D1",
+            Timeframe::WEEK_1 => "W1",
+            _ => "H1",
+        };
+        let raw = self
+            .client
+            .candles(symbol.as_str(), tf, None)
+            .map_err(|e| ProviderError::malformed(DataSource::SimpleFx, e))?;
+        Ok(raw
+            .into_iter()
+            .map(|c| Kline {
+                time: c.time,
+                open: c.open,
+                high: c.high,
+                low: c.low,
+                close: c.close,
+                volume: c.volume,
+            })
+            .collect())
+    }
+}
+
+impl SymbolSearch for SimpleFx {
+    fn search_tickers(&self, _query: &str) -> Result<Found, ProviderError> {
+        Ok(Found::none())
     }
 }

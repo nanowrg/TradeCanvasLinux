@@ -57,7 +57,7 @@ impl DailyChange {
             | DataSource::Hyperliquid
             | DataSource::Deriv
             | DataSource::CryptoCap => Some(Grid::Utc),
-            DataSource::Oanda | DataSource::Tiingo => Some(Grid::Forex),
+            DataSource::Oanda | DataSource::Tiingo | DataSource::SimpleFx => Some(Grid::Forex),
             _ => None,
         }
     }

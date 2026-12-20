@@ -24,6 +24,7 @@ use super::kucoin::KuCoin;
 use super::mexc::Mexc;
 use super::moex::Moex;
 use super::oanda::Oanda;
+use super::simplefx::SimpleFx;
 use super::okx::Okx;
 use super::polymarket::Polymarket;
 use super::ports::context::MarketContext;
@@ -62,6 +63,7 @@ pub struct Venues {
     pub mexc: Mexc,
     pub moex: Moex,
     pub oanda: Oanda,
+    pub simplefx: SimpleFx,
     pub tiingo: Tiingo,
     pub vci: Vci,
     pub okx: Okx,
@@ -99,6 +101,7 @@ impl Venues {
             mexc: Mexc::new(context),
             moex: Moex::new(context),
             oanda: Oanda::new(context),
+            simplefx: SimpleFx::new(context),
             tiingo: Tiingo::new(context),
             vci: Vci::new(context),
             okx: Okx::new(context),
@@ -149,6 +152,7 @@ impl Venues {
             DataSource::Mexc => &self.mexc,
             DataSource::Moex => &self.moex,
             DataSource::Oanda => &self.oanda,
+            DataSource::SimpleFx => &self.simplefx,
             DataSource::Tiingo => &self.tiingo,
             DataSource::Vci => &self.vci,
             DataSource::Okx => &self.okx,

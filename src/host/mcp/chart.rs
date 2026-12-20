@@ -197,6 +197,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Yahoo => "yahoo",
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
+        DataSource::SimpleFx => "simplefx",
         DataSource::Biquote => "biquote",
         DataSource::Deriv => "deriv",
         DataSource::Vci => "vci",
