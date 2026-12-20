@@ -17,6 +17,7 @@ use self::catalog::Pair;
 use super::catalog::Catalog;
 use super::ports::clock::Clock;
 use super::ports::context::MarketContext;
+use super::ports::credentials::Credentials;
 use super::ports::http::Http;
 use super::venue::Venue;
 use super::venue::candles::Candles;
@@ -33,6 +34,7 @@ pub(crate) const BASE_URL: &str = "https://api.bitget.com/api/v2";
 pub struct Bitget {
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
+    credentials: Arc<dyn Credentials>,
     /// Every spot market that is trading, downloaded at most once a day.
     spot_catalog: Catalog<Pair>,
     /// Every USDT-margined perpetual that is trading.
@@ -44,6 +46,7 @@ impl Bitget {
         Self {
             http: context.http.clone(),
             clock: context.clock.clone(),
+            credentials: context.credentials.clone(),
             spot_catalog: Catalog::new(
                 Listing::spot(DataSource::Bitget),
                 "catalog_bitget",
