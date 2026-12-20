@@ -23,7 +23,7 @@ jobs:
           if git merge-base --is-ancestor upstream/main HEAD; then
             echo "Already up to date with upstream/main."
           else
-            git merge --no-edit upstream/main
+            git merge -X theirs --no-edit upstream/main
             git push origin main
           fi
 
