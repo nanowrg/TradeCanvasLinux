@@ -196,7 +196,8 @@ impl NewestCandles for SimpleFx {
         Ok(raw
             .into_iter()
             .map(|c| Kline {
-                time: c.time,
+                open_time: c.time,
+                close_time: c.time,
                 open: c.open,
                 high: c.high,
                 low: c.low,
