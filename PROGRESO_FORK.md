@@ -8,13 +8,16 @@
 
 ## 2. Hallazgos en la arquitectura (`crates/market/src`)
 - **Ya incluidos en DegenView:** `binance`, `bitget`, `bybit`, `okx`, `kraken`, `kucoin`, `gateio`, `mexc`, `coinbase`, `alpaca`, `oanda`, `tiingo`, `yahoo`, `polymarket`, `kalshi`, `hyperliquid`, y un módulo **`custom/`**.
-- **Pendientes por agregar / adaptar:**
+- **Pendientes / en progreso:**
   1. **Gestor de APIs personalizadas (solo lectura):** Permitir al usuario configurar sus propias API keys/endpoints de forma local.
-  2. **Bitget:** Revisar si `crates/market/src/bitget` ya soporta credenciales propias o solo endpoints públicos, y habilitar soporte para API key propia si falta.
-  3. **Bitunix:** Crear conector nuevo en `crates/market/src/bitunix` (solo lectura/análisis: velas, símbolos, etc.) y registrarlo en `venues.rs`.
-  4. **SimpleFX:** Crear conector nuevo en `crates/market/src/simplefx` (solo lectura/análisis) y registrarlo en `venues.rs`.
+  2. **Bitget:** Habilitar soporte para API key propia en `crates/market/src/bitget` (actualmente endpoints públicos).
+  3. **SimpleFX:**
+     - [x] Cliente REST implementado en `crates/market/src/simplefx/mod.rs` (`SimpleFxClient`, `SimpleFxConfig`, API key configurada).
+     - [ ] Registrar `DataSource::SimpleFx` y conectarlo en `venues.rs` / UI.
+  4. **GitHub Actions:**
+     - [x] Compilación solo manual (`workflow_dispatch`) con merge automático desde `upstream/main` antes de compilar.
 
 ## 3. Cómo retomar si se corta la sesión
 1. Verificar que `cargo check` terminó sin errores.
 2. Inspeccionar `crates/market/src/custom` y `crates/market/src/bitget` para seguir el patrón exacto de DegenView.
-3. Implementar la UI/almacenamiento local de API keys personalizadas y los conectores de **Bitunix** y **SimpleFX**.
+3. Implementar la UI/almacenamiento local de API keys personalizadas y completar el registro de **SimpleFX** en `venues.rs`.
