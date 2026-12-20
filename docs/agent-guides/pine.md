@@ -21,8 +21,10 @@ workers that fetch candles.
 
 ## Runtime
 
-- Pine engine stays under `src/pine/`; it and Pine domain types in `model/` are pure (no egui
-  types). Alerts and subscriptions compile the same modules.
+- Pine engine stays in the `degenview-pine` crate (`crates/pine/src/`); it and Pine domain types in
+  `model/` are pure (no egui types). The app's tests reach its fixtures and test-only accessors through
+  the crate's `test-support` feature (`fixtures`, `profile::support`), never by a `cfg(test)` item the app
+  cannot see. Alerts and subscriptions compile the same modules.
 - Unsupported behavior is never silent: stand-ins emit `ignored_features` warnings
   (`PINE7001`–`PINE7006`) and live in `misc_builtins`; object results or feeds without one stay
   `PINE9003` errors.
@@ -91,6 +93,12 @@ workers that fetch candles.
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
   row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
+- `math.random` draws what TradingView draws: `java.util.Random` (measured). Seeded generators are
+  kept per call site key and seed in `RuntimeState` (so a request has its own) and are **not** in
+  `StateMark`: a draw on a live tick stays drawn. A request's throw-away evaluation on
+  history (the look ahead) gives its draws back, as the candle is committed later. Without a seed (or with `0`) it draws from
+  `Session::unseeded`, which `restart_state` seeds again so a replay draws the same values. The
+  rules, na seed included, are in `builtins::random`.
 - `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
   each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
   at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
@@ -119,7 +127,7 @@ workers that fetch candles.
   call are the same, any value before the pivot may tie it, and the warm-up counts chart bars.
   `ta.cross` compares with the last time the two series differed; `ta.crossover`/`crossunder` with
   the last time both had a value. To check a rule, extend
-  `src/pine/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
+  `crates/pine/src/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
   TradingView, on sources with ties and holes. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
 - `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
   with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
@@ -405,8 +413,24 @@ workers that fetch candles.
     `5 % 0` are NaN, `5 % inf` is 5. A divisor that folds to zero from literals (`1 / 0`,
     `close / (1 - 1)`, `x /= 0`) is the compile error CE10224 "Division by zero"
     (`check/constant_division.rs`, probes V7 U1 and P18); `%`, `%=`, a function parameter, an input
-    and a series are fine. TradingView also refuses a zero it follows through variables and calls
-    (`z = 0` or `z := 0` then `close / z`, `math.abs(0)`); that is not checked here.
+    and a series are fine. TradingView also refuses a zero it follows through the script's own
+    level (measured 2026-12-01, #882): `z = 0`, `const int z = 0`, `float z = 0.0` and `var z = 0`
+    then `close / z`, `y = z * 5`, `z = 1` then `z := 0`, `x /= z`, and `math.abs(0)` / `int(0.5)`.
+    The check walks the top-level statements in order and keeps what straight-line code made
+    constant (`Flow`; the calls fold through `compiler::folded` with `Folding::Numbers`, which
+    `constant_value`'s other callers, input settings, do not use). A zero that a branch may change
+    compiles (`z = 0`, `if …` / `z := 1`), so a name assigned inside any block is never followed.
+    A constant condition that rules a division out saves it (measured 2026-12-20):
+    `z != 0 ? close / z : 0.0`, `z != 0 and close / z > 1`, `false ? close / math.abs(0) : close`;
+    a literal `0` is refused even there. So names, `math.abs` and `int` are followed only in code
+    certain to run; blocks, ternary arms, the right side of `and`/`or` and later `switch` conditions
+    otherwise take literals only. TradingView also refuses `close > 0 ? close / z : 0.0`, which this
+    leaves to the run. `false ? close / (1 - 1) : close` is refused here and not there.
+    Probe compile errors through the Pine Editor (`save/new_draft`): `translate_light` misses every
+    followed case.
+    **Not measured, so not refused** (a stricter rule breaks working scripts; probe on TradingView
+    before widening): a tuple's names, `varip`, a `var` that is reassigned, object fields and
+    defaults, and number functions other than `math.abs` and `int` (`math.floor(0.5)`).
   - Still unmeasured, chosen conservatively: `ta.*` inputs, `int()`, `fixnan` see an infinity as na and
     `float()` keeps it; a `for` bound that is not finite runs no iteration; an `input.*` default that
     folds to an infinity is `PINE3010`.
@@ -416,6 +440,14 @@ workers that fetch candles.
   a rolled-back unconfirmed realtime tick keeps the structure active until the block runs on a
   closing tick (as TradingView documents). Condition evaluated every bar (like `if`) so `ta.*` keeps
   history.
+- `once` is not a reserved word (TradingView compiler, measured 2026-12-20): it names variables,
+  parameters, functions, types and fields. The lexer gives it `TokenKind::Once` only where a
+  statement beginning with it reads as a block (`lexer::once_opens_block`), so the parser, the
+  highlighter and the symbol table need no case of their own. A block is the word alone, or in front
+  of a condition, with an indented block under it; `once (x)` and `once -x` without one are a call
+  and a subtraction. `once [x]` is never a block. A block wins over a function called `once`
+  (`once(c)` with a block under it). `once c` with no block is still "Expected an indented block".
+  Every other keyword the lexer has is refused as a name by TradingView too, except `na`.
 - Map `for [key, value] in m` uses the map's insertion order and reads each value when its
   iteration starts. Replacing a value does not change the order; adding or removing a key during
   direct iteration raises `PINE4039`, including changes through aliases. This follows the documented
@@ -566,7 +598,7 @@ workers that fetch candles.
 - `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is;
   read on TradingView 2026-12-04. On a stock chart (`SymbolInfo::grid`) `syminfo.session` is
   `"extended"`, `"24h"` or `"23h"` for those candles, and `syminfo.tickerid` carries the
-  session (`ALPACA:AAPL@extended`, `model::chart::session_choice`), so
+  session (`ALPACA:AAPL@extended`, `degenview_bars::session_choice`), so
   `request.security(syminfo.tickerid, …)` reads the chart's hours and a plain symbol the regular
   ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
   `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
@@ -1128,6 +1160,16 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     asks at once, `Watch::force`). Equality ignores a missing final newline (`external::same_text`).
   - Not covered: chart instances keep their added source (as after any Save); outside edits make no
     revision; drafts of non-open scripts are unprotected from outside edits.
+- **A chart script's settings** (`ui::pine::settings_popover`, opened by `ChartWorkspace::toggle_script_popover`)
+  are one `PineSettingsPopover` in three places, with TradingView's dialog as the model. A popover on its
+  chip: Apply sends the edits and closes; Cancel drops them. *Auto apply* (a `setting`,
+  `scriptSettings.autoApply`, this computer only) makes each frame's edit an `Outcome::Live`, which the
+  workspace applies and keeps the popover open for; Apply and Cancel become one Close. The title drags it
+  (`kit::popover::show_moved`: an offset from its chip, kept in the window): moved, it drops the arrow,
+  and only Esc or its close button end it, not a press outside. The pin docks it as an
+  `egui::Panel::right` drawn by `show_script_dock` before the central panel; docked always applies live,
+  and opening another script's settings keeps it docked (`set_docked`). The dock is not stored: a new
+  session opens the popover on its chip, as TradingView does.
 - `PineStudio` owns its window. `workspace::PreviewState` drives one crypto/stock preview (debounced
   apply, stale output, no alert coordinator). `pine_studio::inputs` renders a precompiled
   `InputSchema`, shared with chart settings.
@@ -1226,7 +1268,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   stay deleted. Names = filenames, no “Demo” prefix. Examples: original GPL-compatible work, zero
   diagnostics including warnings.
 
-`src/pine/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
+`crates/pine/src/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
 failures with original code; never copy corpus scripts into the repository.
 
 ## iCloud Sync

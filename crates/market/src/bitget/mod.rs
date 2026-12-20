@@ -23,7 +23,7 @@ use super::venue::Venue;
 use super::venue::candles::Candles;
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
-use super::venue::search::SymbolSearch;
+use super::venue::search::{SymbolSearch, TraditionalListings};
 use super::venue::streams::{CandleStream, QuoteStream};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing};
@@ -54,7 +54,7 @@ impl Bitget {
             ),
             perpetual_catalog: Catalog::new(
                 Listing::BITGET_PERPETUAL,
-                "catalog_bitget_perpetual",
+                "catalog_bitget_perpetual_listings",
                 context,
             ),
         }
@@ -77,6 +77,10 @@ static INFO: VenueInfo = VenueInfo {
 impl Venue for Bitget {
     fn info(&self) -> &'static VenueInfo {
         &INFO
+    }
+
+    fn traditional(&self) -> Option<&dyn TraditionalListings> {
+        Some(self)
     }
 
     fn candles(&self) -> Candles<'_> {

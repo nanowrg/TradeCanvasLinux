@@ -151,6 +151,7 @@ const STUB: Backend = Backend {
     trending: stub_trending,
     coin_names: stub_coin_names,
     listed_names: stub_listed_names,
+    traditional: Arc::default,
     candles: stub_candles,
     chain: stub_chain,
 };
@@ -444,7 +445,10 @@ fn item_name(item: &Item) -> String {
         Item::Event(head) => head.title.clone(),
         Item::Tile(tile) => tile.title.clone(),
         Item::Underlying(result) => result.full_symbol.clone(),
-        Item::Contract(contract) => contract.result.full_symbol.clone(),
+        Item::Strike(strike) => strike
+            .active()
+            .map(|contract| contract.result.full_symbol.clone())
+            .unwrap_or_default(),
     }
 }
 
@@ -645,6 +649,10 @@ fn tab_walks_the_market_tabs_and_each_narrows_the_list() {
     assert_eq!(rig.picker.scope, Scope::Watchlists);
     rig.key(Key::Tab, Modifiers::NONE);
     assert_eq!(rig.picker.scope, Scope::All);
+
+    // Tab moves no focus: the box still has the keyboard, so typing searches.
+    rig.type_text("eth");
+    assert_eq!(rig.picker.query(), "eth");
 }
 
 /// A picker on the Options tab with AAPL's chain open.
@@ -692,10 +700,21 @@ fn the_stocks_open_at_their_top_after_a_chain_scrolled_down() {
 }
 
 #[test]
-fn the_chain_switches_sides_narrows_by_strike_and_escape_leads_back_before_it_closes() {
+fn the_chain_moves_its_cursor_between_calls_and_puts_narrows_by_strike_and_escape_leads_back_before_it_closes()
+ {
     let mut rig = apple_chain();
+    assert_eq!(
+        rig.picker.highlighted().expect("a call").symbol,
+        "AAPL261218C00200000"
+    );
     rig.key(Key::ArrowRight, Modifiers::NONE);
     rig.settle();
+    // The strike stays; the cursor crosses to its put.
+    assert_eq!(
+        rig.picker.highlighted().expect("a put").symbol,
+        "AAPL261218P00200000"
+    );
+    assert_eq!(rig.names().len(), 7);
     assert!(rig.names().iter().all(|name| name.contains('P')));
     rig.type_text("19");
     assert_eq!(rig.names(), ["AAPL261218P00190000", "AAPL261218P00195000"]);
@@ -705,6 +724,74 @@ fn the_chain_switches_sides_narrows_by_strike_and_escape_leads_back_before_it_cl
     assert_eq!(rig.picker.options.underlying(), None);
     rig.key(Key::Escape, Modifiers::NONE);
     assert!(!rig.picker.is_open());
+}
+
+#[test]
+fn the_sheet_is_wide_only_on_a_chain_and_eases_between_the_two_widths() {
+    let mut rig = Rig::sized(1500.0, 760.0, "");
+    rig.picker.set_scope(Scope::Options);
+    rig.settle();
+    // The stocks to choose from fit the ordinary sheet.
+    assert_eq!(rig.picker.sheet_width, Some(SIZE.x));
+    rig.type_text("AAPL");
+    rig.settle();
+    rig.key(Key::Enter, Modifiers::NONE);
+    // One frame later it is on its way, no further than a step, and not yet there.
+    rig.frame(Vec::new());
+    let on_the_way = rig.picker.sheet_width.expect("a width");
+    assert!(
+        on_the_way > SIZE.x && on_the_way < OPTIONS_WIDTH,
+        "{on_the_way}"
+    );
+    rig.settle();
+    assert_eq!(rig.picker.sheet_width, Some(OPTIONS_WIDTH));
+    rig.key(Key::Escape, Modifiers::NONE);
+    rig.settle();
+    assert_eq!(rig.picker.sheet_width, Some(SIZE.x));
+}
+
+/// Where the put of `strike` is painted: well to the right of the strike's plate.
+fn put_of(rig: &mut Rig, strike: &str) -> egui::Pos2 {
+    rig.at_text(strike) + egui::vec2(190.0, 0.0)
+}
+
+#[test]
+fn the_pointer_moves_the_cursor_to_the_half_it_is_over_and_a_click_picks_that_contract() {
+    let mut rig = apple_chain();
+    let put = put_of(&mut rig, "205");
+    rig.frame(vec![egui::Event::PointerMoved(put)]);
+    rig.frame(vec![egui::Event::PointerMoved(put + egui::vec2(1.0, 0.0))]);
+    // The highlighted row is read at the start of the next frame.
+    rig.frame(Vec::new());
+    assert_eq!(
+        rig.picker.highlighted().expect("a put").symbol,
+        "AAPL261218P00205000"
+    );
+    let Some(Output::Replace(picked)) = rig.frame(click_at(put)) else {
+        panic!("a click on a put replaces the chart's market");
+    };
+    assert_eq!(picked.full_symbol, "AAPL261218P00205000");
+}
+
+#[test]
+fn the_share_s_price_is_a_line_between_its_strikes_and_each_side_shows_its_open_interest() {
+    let mut rig = apple_chain();
+    // 201.50: the line is over 205, whose row is under it.
+    let line = rig.at_text("AAPL 201.50");
+    let strike_200 = rig.at_text("200");
+    let strike_205 = rig.at_text("205");
+    assert!(strike_200.y < line.y && line.y < strike_205.y);
+    for caption in [
+        "Calls",
+        "Puts",
+        "Strike",
+        "Bid",
+        "Ask",
+        "Open int.",
+        "Volume",
+    ] {
+        rig.at_text(caption);
+    }
 }
 
 #[test]
@@ -881,7 +968,7 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, biquote, and Deriv."),
         "{shown:?}"
     );
     assert!(
@@ -1149,6 +1236,40 @@ fn with_no_chart_to_replace_the_menu_only_adds() {
     rig.replacing = None;
     let output = pick_from_the_row_menu(&mut rig, 18.0);
     assert!(matches!(&output, Some(Output::Add(result)) if result.symbol == "BTCUSDC"));
+}
+
+#[test]
+fn typing_still_searches_after_a_click_on_a_tab_or_a_menu() {
+    let mut rig = Rig::new(1100.0, "BTCUSDT");
+    let search = Id::unique("symbol_picker_search");
+    let has_keyboard = |rig: &Rig| rig.screen.ctx.memory(|memory| memory.has_focus(search));
+    let click = |rig: &mut Rig, pos: egui::Pos2| {
+        rig.frame(vec![egui::Event::PointerMoved(pos)]);
+        // A person's press and release come in frames of their own.
+        for event in click_at(pos) {
+            rig.frame(vec![event]);
+        }
+        rig.settle();
+    };
+
+    let crypto = rig.at_text("Crypto");
+    click(&mut rig, crypto);
+    assert_eq!(rig.picker.scope, Scope::Crypto);
+    // The text it opened with is still selected, so typing replaces it.
+    rig.type_text("btc");
+    assert_eq!(rig.picker.query(), "btc");
+
+    // The box does not take the keyboard back while a menu is open, and does once it closes.
+    let row = rig.at_text("BTCUSDC");
+    rig.frame(vec![egui::Event::PointerMoved(row)]);
+    rig.frame(right_click_at(row));
+    rig.settle();
+    assert!(egui::Popup::is_any_open(&rig.screen.ctx));
+    assert!(!has_keyboard(&rig));
+    let beside = rig.at_text("Crypto");
+    click(&mut rig, beside);
+    assert!(!egui::Popup::is_any_open(&rig.screen.ctx));
+    assert!(has_keyboard(&rig));
 }
 
 #[test]
@@ -1432,19 +1553,36 @@ fn dashboards_rig(with_portfolios: bool) -> Rig {
 }
 
 #[test]
-fn the_empty_indices_tab_lists_the_us_indices_then_the_crypto_market_caps() {
+fn the_empty_indices_tab_lists_every_index_that_is_known_under_its_own_caption() {
     let mut rig = Rig::new(1100.0, "");
     rig.picker.set_scope(Scope::Indices);
     rig.settle();
-    assert_eq!(rig.heads(), ["US indices", "Crypto market cap"]);
+    assert_eq!(
+        rig.heads(),
+        [
+            "US indices",
+            "Crypto market cap",
+            "Vietnam indices",
+            "Synthetic indices"
+        ]
+    );
     let names = rig.names();
-    assert_eq!(names.len(), 11 + 6, "{names:?}");
+    assert_eq!(names.len(), 11 + 6 + 6 + 52, "{names:?}");
     assert_eq!(names[11], "TOTAL — Crypto Total Market Cap");
     assert!(names.contains(&"BTC.D — Bitcoin Dominance".to_owned()));
+    assert!(names.contains(&"VNINDEX — VN-Index".to_owned()));
     // The caps are one provider's: narrowed to it, they stand alone under their own caption.
     rig.picker.set_venue(Some(DataSource::CryptoCap));
     assert_eq!(rig.heads(), ["Crypto market cap"]);
     assert_eq!(rig.names().len(), 6);
+    // Vietcap's boards stand alone the same way, narrowed to it.
+    rig.picker.set_venue(Some(DataSource::Vci));
+    assert_eq!(rig.heads(), ["Vietnam indices"]);
+    assert_eq!(rig.names().len(), 6);
+    // And Deriv's.
+    rig.picker.set_venue(Some(DataSource::Deriv));
+    assert_eq!(rig.heads(), ["Synthetic indices"]);
+    assert_eq!(rig.names().len(), 52);
     // The stock tab does not list them. The crypto tab lists what is typed, below.
     rig.picker.set_venue(None);
     rig.picker.set_scope(Scope::Stocks);
@@ -1805,7 +1943,7 @@ fn a_venue_nothing_serves_is_named_and_the_symbol_searched_everywhere() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "POLONIEX isn't supported. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, biquote, and Deriv."),
         "{shown:?}"
     );
     assert!(
@@ -1822,7 +1960,7 @@ fn a_plain_miss_lists_the_venues_that_were_searched() {
     let shown = texts(&mut rig);
     assert!(
         shown.iter().any(|text| text
-            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, and biquote."),
+            == "Nothing matches “zzz”. Searched: Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Bitpanda, Robinhood, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Moscow Exchange, Tiingo, Oanda, biquote, and Deriv."),
         "{shown:?}"
     );
     rig.picker.set_venue(Some(DataSource::Coinbase));
@@ -1919,7 +2057,8 @@ fn comparing_offers_only_the_tabs_whose_markets_can_be_drawn_over_a_chart() {
     );
 }
 
-/// The picker as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
+/// The picker as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set (and `DEGENVIEW_GALLERY_ONLY`
+/// to draw some of them).
 #[test]
 #[ignore = "writes images for a person to look at"]
 fn gallery_of_the_symbol_picker() {
@@ -2099,7 +2238,7 @@ fn gallery_of_the_symbol_picker() {
             rig.picker.set_scope(Scope::Options);
             rig.picker.open_chain(DataSource::Alpaca, "AAPL");
         }),
-        ("symbol-picker-options-chain", 1100.0, |rig| {
+        ("symbol-picker-options-chain", 1400.0, |rig| {
             rig.picker.set_scope(Scope::Options);
             rig.picker.open_chain(DataSource::Yahoo, "AAPL");
         }),
@@ -2130,6 +2269,10 @@ fn gallery_of_the_symbol_picker() {
         ("light", theme::AppTheme::Light),
     ] {
         for (name, width, setup) in scenes {
+            // `DEGENVIEW_GALLERY_ONLY=options` draws only the pictures whose name has it.
+            if std::env::var("DEGENVIEW_GALLERY_ONLY").is_ok_and(|only| !name.contains(&only)) {
+                continue;
+            }
             let mut rig = Rig::sized(width, 760.0, "");
             theme::apply(&rig.screen.ctx, appearance);
             rig.quote = Some(bitcoin.clone());
@@ -2227,7 +2370,12 @@ fn the_venue_menu_names_its_categories_only_when_there_are_several() {
     };
     assert_eq!(
         headings(&rig.picker),
-        ["Crypto exchanges", "DEX & aggregators", "Stocks & forex"]
+        [
+            "Crypto exchanges",
+            "DEX & aggregators",
+            "Stocks & forex",
+            "Synthetic indices"
+        ]
     );
     rig.picker.set_scope(Scope::Predictions);
     assert!(headings(&rig.picker).is_empty());
@@ -2337,4 +2485,78 @@ fn a_picker_open_in_another_window_does_not_hold_this_ones_scroll() {
         rig.at_text(last).x < 400.0,
         "the list stopped short of {last}"
     );
+}
+
+/// What Pine Studio and the alert editor open: a spread of two markets is taken as typed.
+#[test]
+fn a_script_takes_a_spread_typed_in_the_box() {
+    let mut rig = Rig::new(800.0, "btc");
+    rig.picker.open_for_script("BTCUSDT", None);
+    rig.settle();
+    rig.type_text("BINANCE:BTCUSDT-COINBASE:BTC-USD");
+
+    let mut picked = None;
+    for events in [vec![press(Key::Enter, Modifiers::NONE)], Vec::new()] {
+        let picker = &mut rig.picker;
+        rig.screen.run(events, |ui| {
+            picked = picker.show_for_script(ui.ctx()).or(picked.take());
+        });
+    }
+    assert_eq!(
+        picked,
+        Some(ScriptPick::Market(InstrumentId::new(
+            DataSource::Formula,
+            "BINANCE:BTCUSDT-COINBASE:BTC-USD"
+        )))
+    );
+    assert!(!rig.picker.is_open());
+}
+
+/// Pine Studio's picker and the alert sheet's share a layer, and egui keeps a closed layer's
+/// place. A tap presses and releases in one frame, raising the sheet along with the picker it
+/// opens, which must still end up over the sheet.
+#[test]
+fn a_picker_opened_from_a_sheet_lies_over_it_though_the_layer_is_older() {
+    let mut rig = Rig::new(800.0, "btc");
+    rig.picker.close();
+    rig.frame(Vec::new());
+
+    let centre = egui::pos2(400.0, 380.0);
+    let tap = [true, false].map(|pressed| egui::Event::PointerButton {
+        pos: centre,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    });
+    let frame = |rig: &mut Rig, events: Vec<egui::Event>| {
+        let picker = &mut rig.picker;
+        rig.screen.run(events, |ui| {
+            let ctx = ui.ctx().clone();
+            kit::sheet::show(&ctx, egui::Id::unique("host-sheet"), 400.0, |ui| {
+                let size = vec2(400.0, 300.0);
+                if ui
+                    .allocate_exact_size(size, egui::Sense::click())
+                    .1
+                    .clicked()
+                {
+                    picker.open_for_script("btc", None);
+                }
+            });
+            picker.show_for_script(&ctx);
+        });
+    };
+    frame(&mut rig, Vec::new());
+    frame(&mut rig, vec![egui::Event::PointerMoved(centre)]);
+    frame(&mut rig, tap.to_vec());
+    for _ in 0..4 {
+        frame(&mut rig, Vec::new());
+    }
+
+    assert!(rig.picker.is_open(), "the tap opened it");
+    let ctx = &rig.screen.ctx;
+    let picker = egui::LayerId::new(
+        egui::Order::Foreground,
+        kit::sheet::window_id(ctx, egui::Id::unique("symbol_picker")),
+    );
+    assert_eq!(ctx.layer_id_at(centre), Some(picker));
 }

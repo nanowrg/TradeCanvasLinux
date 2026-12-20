@@ -3,13 +3,13 @@
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::{AddOutcome, OverlayCommand, OverlayId, OverlayScale};
 use crate::model::pine::bundled;
-use crate::pine::compiler::program::InputValue;
-use crate::pine::inputs::values::InputValues;
 use crate::ui::chart::settings::overlay_popover::{self, OverlaySettingsPopover};
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::Chart;
 use crate::workspace::undo::Snapshot;
 use degenview_market_core::InstrumentId;
+use degenview_pine::compiler::program::InputValue;
+use degenview_pine::inputs::values::InputValues;
 use eframe::egui;
 use std::time::Instant;
 
@@ -164,7 +164,7 @@ impl ChartWorkspace {
             .is_some_and(|chart| chart.overlays.get(overlay_id).is_some());
         if exists {
             // One popover at a time: a script's would otherwise sit under this one.
-            self.script_popover = None;
+            self.dismiss_script_popover();
             self.overlay_popover = Some(OverlaySettingsPopover::open(chart_id, overlay_id, anchor));
         }
     }
@@ -338,10 +338,10 @@ mod tests {
         let instance = &chart(&workspace, a).chart.pine_instances()[0];
         assert_eq!(instance.name, "ETHUSDT");
         // The input the script declares is the one filled in.
-        let program = crate::pine::compiler::compile(
+        let program = degenview_pine::compiler::compile(
             &instance.source,
             Default::default(),
-            &crate::pine::compiler::NoLibraries,
+            &degenview_pine::compiler::NoLibraries,
         );
         let given = instance.input_values();
         let declared = program.input_schema.inputs.iter().map(|input| &input.id);
