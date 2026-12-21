@@ -18,7 +18,7 @@ use super::venue::Venue;
 use super::venue::candles::{Candles, NewestCandles};
 use super::venue::info::{Caching, VenueInfo};
 use super::venue::quotes::QuoteSource;
-use super::venue::search::{Found, SymbolSearch};
+use super::venue::search::{Found, SearchResult, SymbolSearch};
 use crate::error::ProviderError;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use serde::{Deserialize, Serialize};
@@ -209,7 +209,29 @@ impl NewestCandles for SimpleFx {
 }
 
 impl SymbolSearch for SimpleFx {
-    fn search_tickers(&self, _query: &str) -> Result<Found, ProviderError> {
-        Ok(Found::none())
+    fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
+        const SYMBOLS: &[&str] = &[
+            "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD",
+            "XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "SOLUSD", "US30", "SPX500", "NAS100",
+        ];
+        let q = query
+            .trim()
+            .strip_prefix("SIMPLEFX:")
+            .or_else(|| query.trim().strip_prefix("simplefx:"))
+            .unwrap_or(query.trim())
+            .to_uppercase();
+        let mut hits: Vec<SearchResult> = SYMBOLS
+            .iter()
+            .filter(|s| q.is_empty() || s.contains(&q))
+            .map(|s| SearchResult::new(DataSource::SimpleFx, *s, format!("SIMPLEFX:{s}")))
+            .collect();
+        if !q.is_empty() && !SYMBOLS.contains(&q.as_str()) {
+            hits.push(SearchResult::new(
+                DataSource::SimpleFx,
+                q.clone(),
+                format!("SIMPLEFX:{q}"),
+            ));
+        }
+        Ok(Found::answered(hits))
     }
 }
